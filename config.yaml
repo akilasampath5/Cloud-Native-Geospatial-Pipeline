@@ -1,0 +1,159 @@
+# Cloud-Native Geospatial Pipeline Configuration
+
+# Data Source Configuration
+source:
+  # Example: NOAA ERA5 data on GCP
+  url: "gs://gcp-public-data-arco-era5/ar/1959-2022-full_37-1h-0p25deg-chunk-1.zarr-v2"
+  # Alternative sources:
+  # - "https://www.ncei.noaa.gov/data/..."
+  # - "gs://gcp-public-data-goes-16/..."
+  format: "zarr"  # zarr, netcdf, grib
+  
+  # Variables to process (leave empty for all)
+  variables:
+    - "temperature"
+    - "precipitation"
+  
+  # Spatial bounds (optional)
+  bounds:
+    lat_min: -90
+    lat_max: 90
+    lon_min: -180
+    lon_max: 180
+  
+  # Temporal range (optional)
+  time_range:
+    start: "2020-01-01"
+    end: "2023-12-31"
+
+# Google Cloud Storage Configuration
+storage:
+  gcs_project: "your-gcp-project-id"
+  gcs_bucket: "your-climate-data-bucket"
+  output_path: "processed/climate-data"
+  credentials_path: "gcp-credentials.json"  # Or use GOOGLE_APPLICATION_CREDENTIALS env var
+  
+  # Storage options
+  create_bucket_if_missing: false
+  overwrite_existing: false
+
+# Processing Configuration
+processing:
+  # Chunk sizes for optimal cloud storage (adjust based on your data)
+  chunk_size:
+    time: 365  # One year
+    lat: 180   # ~1 degree resolution
+    lon: 360   # ~1 degree resolution
+  
+  # Compression settings
+  compression: "zstd"  # Options: zstd, gzip, lz4, blosc
+  compression_level: 3  # 1-9, higher = better compression but slower
+  
+  # Data transformations
+  transformations:
+    - "compute_anomalies"
+    - "spatial_aggregation"
+    # - "temporal_resampling"
+  
+  # Quality control
+  quality_checks:
+    remove_nan: true
+    check_bounds: true
+    validate_coordinates: true
+
+# Dask Configuration
+dask:
+  # Worker configuration
+  n_workers: 4
+  threads_per_worker: 2
+  memory_limit: "4GB"
+  
+  # Scheduler
+  scheduler: "threads"  # Options: threads, processes, distributed
+  
+  # Performance tuning
+  chunk_size_mb: 128
+  use_rechunk: true
+  
+  # Distributed scheduler (if using)
+  distributed:
+    address: null  # "tcp://scheduler-address:8786" for remote
+    security: null
+
+# Zarr Output Configuration
+zarr:
+  # Store type
+  store_type: "gcs"  # Options: gcs, local, s3
+  
+  # Encoding
+  encoding:
+    dtype: "float32"  # Reduce precision to save space
+    fill_value: -9999.0
+    
+  # Metadata
+  attrs:
+    title: "Processed Climate Data"
+    institution: "UMBC"
+    source: "NOAA NCEI / ERA5"
+    references: "https://..."
+    
+  # Consolidate metadata for faster access
+  consolidate_metadata: true
+
+# Logging Configuration
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  format: "json"  # json, text
+  
+  # Google Cloud Logging integration
+  gcp_logging:
+    enabled: true
+    log_name: "geospatial-pipeline"
+  
+  # File logging
+  file_logging:
+    enabled: true
+    path: "logs/pipeline.log"
+    rotation: "100 MB"
+
+# Monitoring Configuration
+monitoring:
+  # Enable Cloud Monitoring metrics
+  cloud_monitoring: true
+  
+  # Custom metrics to track
+  metrics:
+    - "processing_time"
+    - "data_volume_gb"
+    - "memory_usage"
+    - "error_rate"
+  
+  # Alerts
+  alerts:
+    - name: "processing_failure"
+      condition: "error_rate > 0.1"
+      notification: "email@example.com"
+
+# Pipeline Execution
+execution:
+  # Retry configuration
+  max_retries: 3
+  retry_delay: 60  # seconds
+  
+  # Timeouts
+  timeout: 3600  # seconds (1 hour)
+  
+  # Parallelization
+  parallel_ingestion: true
+  parallel_processing: true
+  
+  # Checkpointing
+  enable_checkpoints: true
+  checkpoint_frequency: 1000  # process every N chunks
+
+# Development/Debug Settings
+debug:
+  dry_run: false
+  sample_size: null  # Process only N records for testing
+  profile: false  # Enable performance profiling
+  verbose: false
